@@ -30,3 +30,4 @@ Source of truth: the course AI policy in `CLAUDE.md`. Breaking these rules, or l
 |------|---------|------|----------------|---------------|
 | 2026-11-25 | | Claude Code (Claude Opus 5.5) | Turn the AI policy in `CLAUDE.md` into this file: rules for the AI plus the required log | |
 | 2026-11-25 | | Claude Code (Claude Opus 5.5) | Read the project requirements and summarise them in `CLAUDE.md`. The AI saw the handout (.md), `START_HERE.txt` and the slide-outlines PDF. It did not see benchmark files, `grade.py` or any code, and wrote no code. | |
+| 2026-11-26 | | Claude Code (Claude Opus 5.5) | Run `git init`, create the private GitHub repo, commit and push. Git commands only, no code. | |
