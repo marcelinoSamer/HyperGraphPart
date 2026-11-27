@@ -26,7 +26,7 @@ Integrity: breaking these rules, or leaving AI use out of AI_USE.md, goes under 
 ### OPEN: the handout's integrity rule is stricter
 The handout (Rules for every option → Integrity) says: *"You may use a language model only to explain a Python error message, or one sentence of an assigned paper. It may not see this handout, any benchmark file or your source code."* That conflicts with the "Allowed" list above.
 **Until the student confirms with the instructor which rule applies:** don't open anything in `tests/` (benchmarks) or any source code without the student's explicit go-ahead in that session.
-Exposure so far: Claude has read the handout (.md), `START_HERE.txt` and `docs/CSCE3304_Slide_Outlines.pdf` (2026-11-25). It has not read `tests/`, `grade.py` or any code.
+Exposure so far: Claude has read the handout (.md), `START_HERE.txt` and `docs/CSCE3304_Slide_Outlines.pdf` (2026-11-25). On 2026-11-27, with the student's go-ahead, it read `run.py` (empty at the time) and the public tests, and wrote the support code in `run.py`. It has not read `grade.py`.
 
 ## Project: Hypergraph partitioner, Fiduccia–Mattheyses (CSCE 3304 Project 2, Option 3, individual, grader `fm`)
 
