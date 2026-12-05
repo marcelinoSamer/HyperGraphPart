@@ -85,8 +85,6 @@ def gains(cell, nets, cnets, part0):
 
 
 def fm_pass(cells, nets, part0):
-    # Perform one pass of the FM algorithm, returning the partition
-    # at the lowest-cut prefix of the moves.
     lower_bound, upper_bound = balance_bounds(cells)
     cnets = cell_nets(cells, nets)
     locked = set()
@@ -95,7 +93,7 @@ def fm_pass(cells, nets, part0):
     best_part0 = set(part0)
 
     while True:
-        # Compute gains for all unlocked cells.
+        #Compute gains for all unlocked cells.
         cell_gains = {
             c: gains(c, nets, cnets, part0)
             for c in cells
@@ -104,8 +102,8 @@ def fm_pass(cells, nets, part0):
         if not cell_gains:
             break
 
-        # Find the best gain that maintains balance.
-        # Tie-break by ascending cell name.
+        #Find the best gain that maintains balance.
+        #Tie-break by ascending cell name.
         best_cell = None
         best_gain = -math.inf
         for cell in sorted(cell_gains):
@@ -123,21 +121,23 @@ def fm_pass(cells, nets, part0):
         if best_cell is None:
             break
 
-        # Move the best cell to the other partition and lock it.
+        #Move the best cell to the other partition and lock it.
         if best_cell in part0:
             part0.remove(best_cell)
         else:
             part0.add(best_cell)
         locked.add(best_cell)
 
-        # Keep the partition from the best prefix. Since equal cuts
-        # are deliberately not replaced, the first and shortest prefix wins.
+        #Keep the partition from the best prefix. Since equal cuts
+        #are deliberately not replaced, the first and shortest prefix wins.
         current_cut = cut_size(nets, part0)
         if current_cut < best_cut:
             best_cut = current_cut
             best_part0 = set(part0)
 
-    # Roll back to the best cut found during this pass.
+        #So now it saves the whole best cut not just the gain coming from it (to allow for rollingback)    
+
+    #Roll back to the best cut found during this pass.
     part0.clear()
     part0.update(best_part0)
     return part0
