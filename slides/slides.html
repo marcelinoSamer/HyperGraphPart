@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FM Hypergraph Bipartitioning</title>
+<!-- Build: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --no-pdf-header-footer
+     --print-to-pdf=slides.pdf slides/slides.html   (run from the repo root) -->
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: 1920px 1080px; margin: 0; }
+  :root { --navy: #102a43; --blue: #1e6abf; --red: #dd443b; --grey: #5b6b7c; --line: #d9e2ec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Lato, "Helvetica Neue", Arial, sans-serif; color: var(--navy); background: #fff; }
+  .slide { position: relative; width: 1920px; height: 1080px; padding: 110px 120px 90px 150px;
+           page-break-after: always; overflow: hidden; background: #fff; }
+  .slide::before { content: ""; position: absolute; left: 0; top: 0; width: 34px; height: 100%; background: var(--blue); }
+  .slide::after { content: attr(data-n) "   ·   CSCE 3304 · FM hypergraph bipartitioning"; position: absolute;
+                  left: 150px; bottom: 40px; font-size: 22px; color: var(--grey); white-space: pre; }
+  h1 { font-size: 64px; line-height: 1.1; margin: 0 0 18px; font-weight: 900; }
+  h1::before { content: ""; display: block; width: 130px; height: 10px; background: var(--blue); margin-bottom: 26px; }
+  .accent { width: 70px; height: 10px; background: var(--red); margin: 6px 0 40px; }
+  ul { margin: 0; padding-left: 40px; }
+  li { font-size: 36px; line-height: 1.35; margin-bottom: 22px; }
+  li::marker { color: var(--blue); }
+  .red { color: var(--red); font-weight: 700; }
+  .blue { color: var(--blue); font-weight: 700; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 0.88em; background: #f0f4f8; padding: 2px 8px; border-radius: 6px; }
+  .cols { display: flex; gap: 60px; align-items: flex-start; }
+  .cols .text { flex: 0 0 640px; }
+  .cols .text li { font-size: 32px; }
+  .cols .text h1 { font-size: 54px; }
+  .cols img { flex: 1; width: 100%; max-height: 760px; object-fit: contain; border: 1px solid var(--line); border-radius: 12px; }
+  .cap { font-size: 22px; color: var(--grey); margin-top: 14px; }
+  table { border-collapse: collapse; font-size: 32px; margin-top: 10px; }
+  th, td { padding: 12px 30px; border-bottom: 2px solid var(--line); text-align: left; }
+  th { color: var(--blue); font-weight: 900; }
+  td.n, th.n { text-align: right; }
+  .title { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+  .title h1 { font-size: 104px; }
+  .title h1::before { display: none; }
+  .title .sub { font-size: 40px; line-height: 1.5; margin-top: 30px; }
+  .title .sub b { color: var(--blue); }
+  .refs li { font-size: 28px; }
+  .note { font-size: 28px; color: var(--grey); margin-top: 26px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide" data-n="1">
+  <div class="cols" style="height:100%; align-items:center">
+    <div class="text title" style="flex:0 0 820px">
+      <h1>Fiduccia–Mattheyses<br><span style="color:var(--red)">Hypergraph Bipartitioning</span></h1>
+      <div class="sub">CSCE 3304 Project 2, Option 3 (FM)<br><b>Marcelino Samer</b><br>Fall 2026</div>
+    </div>
+    <img src="img/part12_draw.png" alt="part12 partition drawn by run.py draw">
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-n="2">
+  <h1>Partitioning decides how many wires cross between chip regions</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>A netlist is split into two halves: two chips, two regions, or the first cut of top-down placement</li>
+    <li>Every net with cells on both sides becomes a wire that crosses the boundary</li>
+    <li>Fewer cut nets means less wiring, delay and area</li>
+    <li>Both halves must stay roughly the same size</li>
+  </ul>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-n="3">
+  <h1>The problem: minimise cut nets under a 40/60 balance rule</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Input: <code>.cells c1 c2 …</code>, <code>.net NAME c1 c2 …</code>, optional <code>.init</code> (starting PART0)</li>
+    <li>A net is <span class="red">cut</span> if it has cells on both sides; cut = number of cut nets</li>
+    <li>Balance with n cells: each side holds between <b>floor(0.4n)</b> and <b>ceil(0.6n)</b> cells</li>
+    <li>Output: <code>CUT k</code>, then <code>PART0 …</code> and <code>PART1 …</code> with sorted cell names</li>
+    <li>Commands: <code>run.py pass FILE</code> (one pass), <code>part FILE</code> (full partitioner), <code>draw FILE PARTITION</code> (SVG)</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-n="4">
+  <h1>A net is one hyperedge, not a clique of graph edges</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>A net with p cells is one hyperedge: if it is cut it costs exactly <span class="blue">1</span></li>
+    <li>Clique expansion turns it into p(p−1)/2 graph edges</li>
+    <li>A cut p-pin net then costs between <span class="red">p−1 and floor(p²/4)</span> edges, so big nets are over-penalised</li>
+    <li>This project counts cut nets on the hypergraph; a graph min-cut does not count</li>
+  </ul>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-n="5">
+  <div class="cols">
+    <div class="text">
+      <h1>FM in one picture: part12 split 8 | 4 with cut 2</h1>
+      <div class="accent"></div>
+      <ul>
+        <li><code>run.py part</code>, then <code>run.py draw</code> on <code>part12.txt</code></li>
+        <li><span class="red">Red</span> lines = the 2 cut nets</li>
+        <li>Cut 2 equals the reference cut</li>
+      </ul>
+    </div>
+    <div style="flex:1">
+      <img src="img/part12_draw.png" alt="part12 partition drawn by run.py draw">
+      <div class="cap">part12.txt · output of run.py draw</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-n="6">
+  <h1>Data structures: plain dicts and sets</h1>
+  <div class="accent"></div>
+  <ul>
+    <li><code>cells</code>: list of cell names; <code>nets</code>: dict net → list of its cells</li>
+    <li><code>cell_nets</code>: dict cell → list of its nets (built once per pass)</li>
+    <li><code>part0</code>: set of PART0 cells (PART1 is everything else)</li>
+    <li><code>locked</code>: set of cells already moved in this pass</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-n="7">
+  <h1>Gain = nets made uncut minus nets newly cut by moving the cell</h1>
+  <div class="accent"></div>
+  <ul>
+    <li><span class="blue">+1</span> for each of the cell's nets where it is the last cell on its side</li>
+    <li><span class="red">−1</span> for each of the cell's nets that lies entirely on its side</li>
+    <li>Nets with one cell are skipped (they can never be cut)</li>
+    <li>My implementation recomputes every unlocked cell's gain after each move instead of updating it incrementally: simpler, but slower</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-n="8">
+  <h1>Choosing the next cell: highest gain among legal moves, ties by name</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Scan unlocked cells in sorted name order</li>
+    <li>Skip a move if PART0 would leave the range floor(0.4n) … ceil(0.6n)</li>
+    <li>Keep the highest gain; on a tie the smaller name wins</li>
+    <li>Plain scan, no gain buckets: O(n) per move</li>
+  </ul>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-n="9">
+  <h1>One pass moves every cell once, then keeps the best prefix</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Move the chosen cell to the other side and lock it</li>
+    <li>Record the cut after every move</li>
+    <li>Stop when no unlocked cell can legally move</li>
+    <li>Roll back to the prefix with the <span class="red">smallest cut</span>; on a tie keep the <span class="blue">shortest</span> prefix</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-n="10">
+  <h1>Full partitioner: random balanced starts, passes until no improvement</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Random start: PART0 size drawn uniformly from the legal range, cells drawn at random</li>
+    <li>Repeat passes while the cut goes down</li>
+    <li>10 starts with a fixed seed (3304), so runs are reproducible</li>
+    <li>Keep the best partition over all starts; <code>.init</code> is ignored</li>
+  </ul>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-n="11">
+  <h1>Complexity: about n² per pass with a plain scan</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Per move: recompute the gains of all unlocked cells (all their pins) and the cut</li>
+    <li>Per pass: n moves, so roughly O(n²) for netlists with bounded net size and cell degree</li>
+    <li>FM's original gain-bucket structure makes a pass linear in the number of pins</li>
+    <li>Measured scaling: Report 5 (slide 16)</li>
+  </ul>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-n="12">
+  <div class="cols">
+    <div class="text">
+      <h1>Report 1: one pass on part40 drops the cut from 54 to 7, then rolls back</h1>
+      <div class="accent"></div>
+      <ul>
+        <li>part40.txt, random balanced start (seed 1)</li>
+        <li>Best prefix: <span class="red">14 moves</span>, cut 54 → 7</li>
+        <li>The remaining moves push the cut back up to 54 and are undone</li>
+      </ul>
+    </div>
+    <div style="flex:1">
+      <img src="img/report1_cut_per_move.png" alt="Cut after every move of one pass on part40">
+      <div class="cap">experiments/reports.py 1</div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-n="13">
+  <div class="cols">
+    <div class="text">
+      <h1>Report 2: the run converges after 2 passes</h1>
+      <div class="accent"></div>
+      <ul>
+        <li>part40.txt, one start (seed 1)</li>
+        <li>Cut: <b>54</b> at the start, <span class="red">7</span> after pass 1, <span class="red">7</span> after pass 2</li>
+        <li>Pass 2 finds no improvement, so the run stops</li>
+      </ul>
+    </div>
+    <div style="flex:1">
+      <img src="img/report2_cut_per_pass.png" alt="Cut after each pass on part40">
+      <div class="cap">experiments/reports.py 2</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-n="14">
+  <h1>Report 3: one start is not enough; 10 starts reach the reference</h1>
+  <div class="accent"></div>
+  <table>
+    <tr><th>part40.txt, 10 random balanced starts (seeds 1–10)</th><th class="n">cut</th></tr>
+    <tr><td>Best</td><td class="n red">5</td></tr>
+    <tr><td>Median</td><td class="n">7</td></tr>
+    <tr><td>Worst</td><td class="n">7</td></tr>
+  </table>
+  <ul style="margin-top:40px">
+    <li>Only <span class="red">1 of the 10</span> starts reached cut 5 (cuts per start: 7 7 7 6 6 7 7 5 7 6)</li>
+    <li>Time per start about 0.005 s; total 0.05 s (Apple M4 Pro, Python 3.15)</li>
+  </ul>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-n="15">
+  <h1>Report 4: hypergraph cut vs. clique-graph cut on part40</h1>
+  <div class="accent"></div>
+  <table>
+    <tr><th>Partition</th><th class="n">cut nets (hypergraph)</th><th class="n">cut edges (clique graph)</th></tr>
+    <tr><td>FM on hyperedges</td><td class="n">5</td><td class="n">10</td></tr>
+    <tr><td>KL on the clique graph</td><td class="n">5</td><td class="n">10</td></tr>
+  </table>
+  <ul style="margin-top:40px">
+    <li>46 of 89 nets in part40 have more than 2 cells</li>
+    <li>A cut p-pin net costs 1 in the hypergraph but p−1 to floor(p²/4) edges in the clique graph</li>
+    <li>On part12 the clique-graph partition is worse: <span class="red">cut 3 vs. 2</span></li>
+  </ul>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-n="16">
+  <div class="cols">
+    <div class="text">
+      <h1>Report 5: pass time grows like n² (plain scan, no gain buckets)</h1>
+      <div class="accent"></div>
+      <table style="font-size:28px">
+        <tr><th>cells</th><th class="n">one pass</th></tr>
+        <tr><td>500</td><td class="n">0.32 s</td></tr>
+        <tr><td>1,000</td><td class="n">1.33 s</td></tr>
+        <tr><td>2,000</td><td class="n">5.64 s</td></tr>
+        <tr><td>4,000</td><td class="n red">23.70 s</td></tr>
+      </table>
+      <div class="note">time / n² stays about 1.3–1.5 µs. Generated netlists (experiments/gen.py, up to 6 pins); Apple M4 Pro, Python 3.15</div>
+    </div>
+    <div style="flex:1">
+      <img src="img/report5_pass_time.png" alt="FM pass time vs netlist size, log-log">
+      <div class="cap">experiments/reports.py 5</div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-n="17">
+  <h1>Results: every public case passes, at the reference cut</h1>
+  <div class="accent"></div>
+  <table>
+    <tr><th>Case</th><th class="n">my cut</th><th class="n">reference</th><th class="n">bound</th><th>result</th></tr>
+    <tr><td>pass1, pass2</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>exact match</td></tr>
+    <tr><td>part12</td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td>pass</td></tr>
+    <tr><td>part40</td><td class="n">5</td><td class="n">5</td><td class="n">6</td><td>pass</td></tr>
+    <tr><td>draw (part12)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>all 12 names labelled</td></tr>
+  </table>
+  <div class="note">Public grader: <span class="red">50 / 50</span> (<code>python3 grade.py fm --sub .</code>)</div>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-n="18">
+  <h1>Reading: four approaches to the same problem</h1>
+  <div class="accent"></div>
+  <ul>
+    <li><b>Kernighan &amp; Lin (1970)</b>: swap pairs of cells on a graph, lock them, keep the best prefix</li>
+    <li><b>Fiduccia &amp; Mattheyses (1982)</b>: move single cells on the hypergraph with gain buckets, linear time per pass</li>
+    <li><b>Karypis et al. (1999), hMETIS</b>: multilevel — coarsen, partition the small hypergraph, refine while un-coarsening</li>
+    <li><b>Gottesbüren et al. (2021), Mt-KaHyPar</b>: multilevel and multi-threaded; refinement with label propagation, FM and flows</li>
+  </ul>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-n="19">
+  <h1>Alternative 1: Kernighan–Lin on the clique-expanded graph</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Each net becomes weight-1 edges between all pairs of its cells</li>
+    <li>Start from an exact half/half split; swap the pair (a, b) with the largest D[a] + D[b] − 2·w(a,b)</li>
+    <li>Lock swapped cells, keep the best prefix of swaps, repeat passes</li>
+    <li>Result scored with the hypergraph cut, like FM (<code>experiments/kl_clique.py</code>)</li>
+  </ul>
+</section>
+
+<!-- 20 -->
+<section class="slide" data-n="20">
+  <h1>Alternative 2: Mt-KaHyPar, a multilevel partitioner</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>Coarsen: merge strongly connected cells into a much smaller hypergraph</li>
+    <li>Partition the small hypergraph, then un-coarsen level by level and refine at each level</li>
+    <li>Run with 1 thread, fixed seed, cut objective, each side capped at ceil(0.6n)</li>
+    <li>Result checked with run.py's own balance and cut functions (<code>experiments/kahypar_run.py</code>)</li>
+  </ul>
+</section>
+
+<!-- 21 -->
+<section class="slide" data-n="21">
+  <h1 style="font-size:52px">Comparison: same cut on small inputs, very different run time</h1>
+  <div class="accent" style="margin:0 0 18px"></div>
+  <img src="img/compare.png" alt="Cut and run time vs netlist size for FM, KL and Mt-KaHyPar" style="display:block; height:430px; max-width:100%; object-fit:contain; border:1px solid var(--line); border-radius:12px">
+  <table style="font-size:24px; margin-top:12px">
+    <tr><th>instance</th><th class="n">FM cut / time</th><th class="n">KL cut / time</th><th class="n">Mt-KaHyPar cut / time</th></tr>
+    <tr><td>part40 (40 cells)</td><td class="n">5 / 0.085 s</td><td class="n">5 / 0.002 s</td><td class="n">5 / 0.004 s</td></tr>
+    <tr><td>gen2000 (2,000 cells)</td><td class="n">110 / 17.1 s</td><td class="n">112 / 0.27 s</td><td class="n red">110 / 0.06 s</td></tr>
+    <tr><td>gen1000000 (1,000,000 cells)</td><td class="n">—</td><td class="n">—</td><td class="n red">60,215 / 68.6 s</td></tr>
+  </table>
+  <div class="cap">experiments/compare.py --big · Apple M4 Pro, Python 3.15 · FM and KL use 1 start above 200 cells</div>
+</section>
+
+<!-- 22 -->
+<section class="slide" data-n="22">
+  <h1>Why Mt-KaHyPar wins: real netlists have millions of cells</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>The course examples are tiny (12 to 200 cells); real chips have millions of cells</li>
+    <li>At 2,000 cells FM already needs <span class="red">17.1 s</span>; Mt-KaHyPar needs <span class="blue">0.06 s</span></li>
+    <li>Mt-KaHyPar partitioned <b>1,000,000 cells in 68.6 s</b></li>
+    <li>Multilevel coarsening lets each refinement step work on a small hypergraph</li>
+  </ul>
+</section>
+
+<!-- 23 -->
+<section class="slide" data-n="23">
+  <h1>Where Mt-KaHyPar loses</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>On tiny inputs all three reach the same cut (part40: 5, 5, 5)</li>
+    <li>On part12 and part40, KL is faster (0.000 s and 0.002 s vs. 0.002 s and 0.004 s)</li>
+    <li>It is an external C++ library: not allowed in run.py, and harder to explain line by line</li>
+    <li>Multi-threaded runs can change results unless the seed and thread count are fixed</li>
+  </ul>
+</section>
+
+<!-- 24 -->
+<section class="slide" data-n="24">
+  <h1>Conclusions</h1>
+  <div class="accent"></div>
+  <ul>
+    <li>FM on hyperedges with 10 random starts matches the reference cut on every public case</li>
+    <li>One start is not enough: only 1 of 10 starts reached the best cut on part40</li>
+    <li>A plain scan makes a pass about n²; gain buckets would make it linear</li>
+    <li>For real, million-cell netlists a multilevel partitioner such as Mt-KaHyPar is the better choice</li>
+  </ul>
+</section>
+
+<!-- 25 -->
+<section class="slide" data-n="25">
+  <h1>References</h1>
+  <div class="accent"></div>
+  <ul class="refs">
+    <li>B. W. Kernighan and S. Lin, "An efficient heuristic procedure for partitioning graphs," <i>Bell System Technical Journal</i>, 49(2):291–307, 1970.</li>
+    <li>C. M. Fiduccia and R. M. Mattheyses, "A linear-time heuristic for improving network partitions," <i>Proc. 19th Design Automation Conference</i>, pp. 175–181, 1982.</li>
+    <li>G. Karypis, R. Aggarwal, V. Kumar and S. Shekhar, "Multilevel hypergraph partitioning: applications in VLSI domain," <i>IEEE Trans. VLSI Systems</i>, 7(1):69–79, 1999.</li>
+    <li>L. Gottesbüren, T. Heuer, P. Sanders and S. Schlag, "Scalable Shared-Memory Hypergraph Partitioning," <i>Proc. ALENEX</i>, 2021. Software: github.com/kahypar/mt-kahypar</li>
+  </ul>
+</section>
+
+</body>
+</html>
