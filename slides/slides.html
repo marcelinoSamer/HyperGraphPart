@@ -41,6 +41,7 @@
   .title .sub { font-size: 40px; line-height: 1.5; margin-top: 30px; }
   .title .sub b { color: var(--blue); }
   .refs li { font-size: 28px; }
+  table.tight th, table.tight td { padding: 12px 18px; }
   .note { font-size: 28px; color: var(--grey); margin-top: 26px; }
 </style>
 </head>
@@ -367,6 +368,50 @@
 
 <!-- 24 -->
 <section class="slide" data-n="24">
+  <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%">
+    <img src="img/tunneling.png" alt="Energy landscape: simulated annealing climbs over the barrier, quantum annealing tunnels through it" style="height:700px">
+    <div style="font-size:64px; font-weight:900; margin-top:30px; text-align:center">Unlike simulated annealing, it doesn't try, it teleports.</div>
+  </div>
+</section>
+
+<!-- 25 -->
+<section class="slide" data-n="25">
+  <h1 style="font-size:56px">Quantum annealing: weak at large n with our formulation, but not ruled out</h1>
+  <div class="accent" style="margin-bottom:24px"></div>
+  <div class="cols">
+    <div style="flex:0 0 900px">
+      <table class="tight" style="font-size:28px; white-space:nowrap">
+        <tr><th>Input</th><th class="n">QUBO cut</th><th class="n">FM cut</th><th class="n">variables</th><th class="n">time</th></tr>
+        <tr><td>part12</td><td class="n red">2</td><td class="n">2</td><td class="n">15</td><td class="n">0.06 s</td></tr>
+        <tr><td>part40</td><td class="n red">6</td><td class="n">5</td><td class="n">112</td><td class="n">2.24 s</td></tr>
+        <tr><td>gen200</td><td class="n red">199</td><td class="n">17</td><td class="n">1,258</td><td class="n">16.4 s</td></tr>
+        <tr><td>gen1000</td><td class="n red">1,102</td><td class="n">56</td><td class="n">6,882</td><td class="n">352 s</td></tr>
+      </table>
+      <div class="note" style="font-size:24px">E = cut + wall (slack bits keep 40–60%) + β·((|PART0|/n − 0.5)/0.1)². QUBO solved by simulated annealing on a CPU (dwave-samplers); no quantum hardware used. part40 reaches cut 5 at the best β (sweep: 5–7). FM cut on part12/part40 equals the reference.</div>
+    </div>
+    <ul style="flex:1">
+      <li style="font-size:28px">Likely cause: our flat formulation. Helper variables grow 0 → 68 → 1,052 → 5,874, and their penalty is a trade-off: too weak = wrong model, too strong = annealing fails</li>
+      <li style="font-size:28px">No general quantum speedup is proven (Rønnow et al., Science 2014), but failure is not proven for this problem either</li>
+      <li style="font-size:28px">Multilevel quantum annealing matched classical tools on graphs up to ~29,000 nodes (Ushijima-Mwesigwa et al., ACM TQC 2021). Not yet done for hypergraphs → worth exploring</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 26 -->
+<section class="slide" data-n="26">
+  <h1>Proposed research: multilevel quantum annealing for hypergraphs</h1>
+  <div class="accent"></div>
+  <ul>
+    <li><b>Multilevel for hypergraphs:</b> Li et al. (2026) are hypergraph-only but flat and small (8–15 vertices); Ushijima-Mwesigwa et al. (2021) are multilevel but graph-only</li>
+    <li><b>Exact cut for nets with more than 3 pins:</b> needs helper variables; our strength experiment shows the trade-off (1–4 wrong model, 6 exact on all tests, 56 annealing fails)</li>
+    <li><b>A tolerance window</b> with slack bits (our wall) instead of the exact-50/50 penalty both papers use</li>
+    <li><b>Equal-swap refinement subproblems,</b> so the balance penalty stays small and well-behaved</li>
+  </ul>
+  <div class="note">Based on the papers above; a systematic literature search is still needed before calling this a gap.</div>
+</section>
+
+<!-- 27 -->
+<section class="slide" data-n="27">
   <h1>Conclusions</h1>
   <div class="accent"></div>
   <ul>
@@ -374,11 +419,12 @@
     <li>One start is not enough: only 1 of 10 starts reached the best cut on part40</li>
     <li>A plain scan makes a pass about n²; gain buckets would make it linear</li>
     <li>For real, million-cell netlists a multilevel partitioner such as Mt-KaHyPar is the better choice</li>
+    <li>Quantum annealing (our QUBO, simulated) reached the reference only on small inputs; a multilevel version for hypergraphs is worth exploring</li>
   </ul>
 </section>
 
-<!-- 25 -->
-<section class="slide" data-n="25">
+<!-- 28 -->
+<section class="slide" data-n="28">
   <h1>References</h1>
   <div class="accent"></div>
   <ul class="refs">
@@ -386,6 +432,9 @@
     <li>C. M. Fiduccia and R. M. Mattheyses, "A linear-time heuristic for improving network partitions," <i>Proc. 19th Design Automation Conference</i>, pp. 175–181, 1982.</li>
     <li>G. Karypis, R. Aggarwal, V. Kumar and S. Shekhar, "Multilevel hypergraph partitioning: applications in VLSI domain," <i>IEEE Trans. VLSI Systems</i>, 7(1):69–79, 1999.</li>
     <li>L. Gottesbüren, T. Heuer, P. Sanders and S. Schlag, "Scalable Shared-Memory Hypergraph Partitioning," <i>Proc. ALENEX</i>, 2021. Software: github.com/kahypar/mt-kahypar</li>
+    <li>H. Ushijima-Mwesigwa, R. Shaydulin, C. F. A. Negre, S. M. Mniszewski, Y. Alexeev and I. Safro, "Multilevel Combinatorial Optimization across Quantum Architectures," <i>ACM Trans. Quantum Computing</i>, 2(1), 2021.</li>
+    <li>Y. Li, Y. B. Yilmaz, M. Silver, Z. Vernec and H.-A. Jacobsen, "Quantum Hypergraph Partitioning," <i>Q-Data '26</i>, 2026. arXiv:2605.02635.</li>
+    <li>T. F. Rønnow et al., "Defining and detecting quantum speedup," <i>Science</i>, 345(6195):420–424, 2014.</li>
   </ul>
 </section>
 
