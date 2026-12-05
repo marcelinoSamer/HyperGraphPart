@@ -143,6 +143,33 @@ def fm_pass(cells, nets, part0):
     return part0
 
 
+def random_start(cells, rng):
+    #Random balanced start
+    lower_bound, upper_bound = balance_bounds(cells)
+    size = rng.randint(lower_bound, upper_bound)
+    return set(rng.sample(cells, size))
+
+
+def fm_full(cells, nets, starts=10, seed=3304):
+    #from several random balanced starts, repeat fm_pass until the
+    #cut stops improving, and keep the best partition over all starts.
+    import random
+    rng = random.Random(seed) #fixed (See default argument) seed so runs are reproducible
+
+    best_part0, best_cut = None, math.inf
+    for i in range(starts):
+        part0 = random_start(cells, rng)
+        cut = cut_size(nets, part0)
+        while True:
+            fm_pass(cells, nets, part0)
+            new_cut = cut_size(nets, part0)
+            if new_cut >= cut:
+                break
+            cut = new_cut
+        if cut < best_cut:
+            best_cut, best_part0 = cut, set(part0)
+    return best_part0
+
 def main():
     if len(sys.argv) < 3:
         sys.exit('usage: python3 run.py pass|part|draw FILE [PARTITION]')
@@ -150,6 +177,8 @@ def main():
     cells, nets, init = parse(path)
     if cmd == 'pass':
         print_result(cells, nets, fm_pass(cells, nets, set(init)))
+    elif cmd == 'part':
+        print_result(cells, nets, fm_full(cells, nets))
     else:
         sys.exit(f'unknown command {cmd}')
 
