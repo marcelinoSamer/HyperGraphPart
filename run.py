@@ -1,5 +1,6 @@
 import sys
 import math
+from xml.sax.saxutils import escape
 
 def parse(path):
     """Read a netlist. Returns (cells, nets, init): a list of cell names,
@@ -170,6 +171,72 @@ def fm_full(cells, nets, starts=10, seed=3304):
             best_cut, best_part0 = cut, set(part0)
     return best_part0
 
+def read_partition(path):
+    """Read a partition file (CUT / PART0 / PART1 lines). Returns the PART0 cells."""
+    with open(path) as f:
+        for line in f:
+            tokens = line.split('#', 1)[0].split()
+            if tokens and tokens[0] == 'PART0':
+                return set(tokens[1:])
+    sys.exit(f'{path}: no PART0 line')
+def draw(cells, nets, part0):
+    """Return an SVG string: two side regions, every cell labelled, every net as a star."""
+    sp, top, gap = 70, 90, 60   # cell spacing, room for title + legend, space between regions (px)
+    sides = [sorted(c for c in cells if c in part0), sorted(c for c in cells if c not in part0)]
+    biggest = max(1, len(sides[0]), len(sides[1]))
+    cols = math.ceil(math.sqrt(biggest))
+    rows = math.ceil(biggest / cols)
+    region_w, region_h = cols * sp + sp, rows * sp + sp
+    width, height = 2 * region_w + gap + 40, top + region_h + 20
+
+    # cells on a grid inside their side's region
+    pos = {}
+    for side, names in enumerate(sides):
+        x0 = 20 + side * (region_w + gap)
+        for i, name in enumerate(names):
+            pos[name] = (x0 + sp + (i % cols) * sp, top + sp + (i // cols) * sp)
+
+    cut = {n for n, pins in nets.items() if len({c in part0 for c in pins}) == 2}
+
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" font-family="sans-serif">',
+           f'<rect width="{width}" height="{height}" fill="white"/>',
+           f'<text x="20" y="30" font-size="20" font-weight="bold">'
+           f'CUT {len(cut)} | PART0 {len(sides[0])} cells | PART1 {len(sides[1])} cells</text>',
+           '<line x1="20" y1="60" x2="50" y2="60" stroke="red" stroke-width="3"/>',
+           '<text x="56" y="65" font-size="14">cut net</text>',
+           '<line x1="130" y1="60" x2="160" y2="60" stroke="#bbb"/>',
+           '<text x="166" y="65" font-size="14">uncut net</text>',
+           '<circle cx="260" cy="60" r="4" fill="black"/>',
+           '<text x="270" y="65" font-size="14">net centre</text>',
+           '<circle cx="370" cy="60" r="6" fill="steelblue"/>',
+           '<text x="380" y="65" font-size="14">cell</text>']
+
+    for side, fill in ((0, '#e8f0fe'), (1, '#fef3e0')):
+        x0 = 20 + side * (region_w + gap)
+        out.append(f'<rect x="{x0}" y="{top}" width="{region_w}" height="{region_h}" fill="{fill}" stroke="#888"/>')
+        out.append(f'<text x="{x0 + 8}" y="{top + 20}" font-size="16">PART{side}</text>')
+
+    # each net as a star from its centre to its cells; cut nets drawn last so they sit on top
+    for name in sorted(nets, key=lambda n: (n in cut, n)):
+        pins = [c for c in nets[name] if c in pos]
+        if not pins:
+            continue
+        cx = sum(pos[c][0] for c in pins) / len(pins)
+        cy = sum(pos[c][1] for c in pins) / len(pins)
+        colour, w = ('red', 2.5) if name in cut else ('#bbb', 1)
+        for c in pins:
+            x, y = pos[c]
+            out.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{x}" y2="{y}" stroke="{colour}" stroke-width="{w}"/>')
+        out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="black"/>')
+
+    # cells last, so lines do not hide the labels
+    for name, (x, y) in pos.items():
+        out.append(f'<circle cx="{x}" cy="{y}" r="6" fill="steelblue"/>')
+        out.append(f'<text x="{x}" y="{y - 10}" font-size="12" text-anchor="middle">{escape(name)}</text>')
+
+    out.append('</svg>')
+    return '\n'.join(out)
+
 def main():
     if len(sys.argv) < 3:
         sys.exit('usage: python3 run.py pass|part|draw FILE [PARTITION]')
@@ -179,6 +246,10 @@ def main():
         print_result(cells, nets, fm_pass(cells, nets, set(init)))
     elif cmd == 'part':
         print_result(cells, nets, fm_full(cells, nets))
+    elif cmd == 'draw':
+        if len(sys.argv) < 4:
+            sys.exit('usage: python3 run.py draw FILE PARTITION')
+        print(draw(cells, nets, read_partition(sys.argv[3])))
     else:
         sys.exit(f'unknown command {cmd}')
 
