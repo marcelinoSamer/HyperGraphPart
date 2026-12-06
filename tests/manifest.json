@@ -36,9 +36,39 @@
     "cmd": "part"
    },
    {
+    "id": "part16",
+    "input": "hidden/part16.txt",
+    "hidden": true,
+    "check": "cut_bound",
+    "expected": "expected/part16.json",
+    "cmd": "part"
+   },
+   {
+    "id": "skew55",
+    "input": "hidden/skew55.txt",
+    "hidden": true,
+    "check": "cut_bound",
+    "expected": "expected/skew55.json",
+    "cmd": "part"
+   },
+   {
+    "id": "part200",
+    "input": "hidden/part200.txt",
+    "hidden": true,
+    "check": "cut_bound",
+    "expected": "expected/part200.json",
+    "cmd": "part"
+   },
+   {
     "id": "part12_draw",
     "input": "visible/part12.txt",
     "hidden": false,
+    "check": "draw"
+   },
+   {
+    "id": "part16_draw",
+    "input": "hidden/part16.txt",
+    "hidden": true,
     "check": "draw"
    }
   ]
